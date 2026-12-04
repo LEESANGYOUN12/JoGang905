@@ -185,7 +185,10 @@ main {
   .card-title { font-size: 16px; }
 }
 .card-meta { font-size: 13px; color: var(--muted); }
-.card.current { border: 2px solid var(--blue); }
+.card.current {
+  border: 2px solid var(--blue);
+  box-shadow: 0 2px 4px rgba(22, 50, 79, .12), 0 8px 24px rgba(47, 128, 209, .28);
+}
 .badge {
   display: inline-block;
   margin-left: 0;
