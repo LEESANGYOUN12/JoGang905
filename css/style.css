@@ -77,10 +77,10 @@ code { background: var(--ice); padding: 1px 6px; border-radius: 6px; }
 }
 .icon-btn:active { background: rgba(255, 255, 255, .12); }
 
-/* 뒤로 버튼: ‹ 를 버튼 가운데에 둡니다. */
+/* 뒤로 버튼: ‹ 를 가운데에서 왼쪽으로 4px 옮깁니다(오른쪽 여백 8px → 중심이 4px 이동). 버튼 크기는 그대로. */
 #backBtn {
   place-items: center;
-  padding: 0;
+  padding: 0 8px 0 0;
 }
 
 .avatar-btn img {
