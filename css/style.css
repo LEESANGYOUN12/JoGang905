@@ -317,10 +317,10 @@ main {
   flex: none;
   display: grid;
   place-items: center;
-  width: 22px;
+  width: 36px;
   align-self: stretch;
   color: #b8c6d3;
-  font-size: 20px;
+  font-size: 18px;
   cursor: grab;
   touch-action: none;
   user-select: none;
