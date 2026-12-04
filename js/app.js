@@ -900,7 +900,9 @@ function itemHtml(i, scope) {
         <span class="name">${esc(i.name)}</span>
       </label>
       ${extra}
-      <button type="button" class="del" data-act="delete" aria-label="${esc(i.name)} 삭제">×</button>
-      <span class="handle" aria-label="끌어서 순서 바꾸기" title="끌어서 순서 바꾸기">☰</span>
+      <span class="item-tools">
+        <button type="button" class="del" data-act="delete" aria-label="${esc(i.name)} 삭제">×</button>
+        <span class="handle" aria-label="끌어서 순서 바꾸기" title="끌어서 순서 바꾸기">☰</span>
+      </span>
     </li>`;
 }

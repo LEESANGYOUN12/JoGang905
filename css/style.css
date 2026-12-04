@@ -326,6 +326,14 @@ main {
   user-select: none;
   -webkit-user-select: none;
 }
+/* 삭제(×) + 손잡이(☰) 묶음: 둘 사이 간격 없음 */
+.item-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 0;
+}
 .handle:active { cursor: grabbing; color: var(--navy-2); }
 .drag-ghost { opacity: .35; background: var(--ice); }
 .drag-chosen { background: #fff; box-shadow: var(--shadow); }
