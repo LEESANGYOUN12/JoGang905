@@ -77,6 +77,12 @@ code { background: var(--ice); padding: 1px 6px; border-radius: 6px; }
 }
 .icon-btn:active { background: rgba(255, 255, 255, .12); }
 
+/* 뒤로 버튼: ‹ 를 버튼 안 왼쪽에 붙입니다. */
+#backBtn {
+  place-items: center start;
+  padding: 0;
+}
+
 .avatar-btn img {
   width: 32px;
   height: 32px;
