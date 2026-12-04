@@ -87,13 +87,47 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => (
 const tsValue = t => (t && typeof t.toMillis === 'function' ? t.toMillis() : 0);
 const snapData = d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) });
 
+const pad2 = n => String(n).padStart(2, '0');
+const ymd = x => `${x.getFullYear()}-${pad2(x.getMonth() + 1)}-${pad2(x.getDate())}`;
+const mondayOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+const addWeeks = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n * 7);
+const thisWeekKey = () => ymd(mondayOf(new Date()));
+
+/**
+ * 이름 속 "(1207~1213)"의 시작 날짜를 읽어 그 주 월요일 'YYYY-MM-DD'로 바꿉니다.
+ * 연도는 이름에 없으니 기준 날짜(만든 날)와 가장 가까운 해로 정합니다. 예: 12월에 만든 "(0111~0117)" → 다음 해 1월.
+ */
+function keyFromLabel(label, ref = new Date()) {
+  const m = /\((\d{2})(\d{2})\s*~/.exec(label || '');
+  if (!m) return null;
+  const mo = Number(m[1]) - 1, da = Number(m[2]);
+  if (mo < 0 || mo > 11 || da < 1 || da > 31) return null;
+  const best = [-1, 0, 1]
+    .map(dy => new Date(ref.getFullYear() + dy, mo, da))
+    .sort((a, b) => Math.abs(a - ref) - Math.abs(b - ref))[0];
+  return ymd(mondayOf(best));
+}
+
+/**
+ * 주차 정렬 기준: 그 주 월요일 날짜('YYYY-MM-DD').
+ * 1) 이름 속 날짜 → 2) 저장된 startDate → 3) 만든 날짜가 속한 주 순서로 정합니다.
+ * 이름을 먼저 보는 이유: 이름을 바꾸면 화면에 보이는 대로 정렬되게 하려고요.
+ */
+const weekKey = w => {
+  const created = w.createdAt && typeof w.createdAt.toDate === 'function' ? w.createdAt.toDate() : null;
+  return keyFromLabel(w.label, created || new Date())
+    || w.startDate
+    || (created ? ymd(mondayOf(created)) : '9999-99-99');
+};
+const byWeek = (a, b) => weekKey(a).localeCompare(weekKey(b)) || (tsValue(a.createdAt) - tsValue(b.createdAt));
+
 /**
  * 예: "12월1주 (1130~1206)"
  * 주는 월요일~일요일입니다. 몇 월 몇째 주인지는 그 주의 목요일 기준으로 정합니다.
  * 그래서 11/30~12/6 주는 목요일(12/3)이 12월이라 "12월1주"가 됩니다.
  */
 function suggestWeekLabel(d = new Date()) {
-  const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  const mon = mondayOf(d);
   const addDays = n => new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + n);
   const thu = addDays(3);
   const sun = addDays(6);
@@ -207,13 +241,13 @@ async function fetchItems(rid, wid, scope) {
   return snap.docs.map(d => d.data());
 }
 
-/** 같은 방에서 wid 바로 이전(더 오래된) 주차를 찾습니다. wid가 없으면 가장 최근 주차. */
+/** 같은 방에서 wid 바로 이전(날짜가 앞선) 주차를 찾습니다. wid가 없으면 가장 마지막 주차. */
 async function findPrevWeek(rid, wid) {
   const snap = await getDocs(weeksCol(rid));
-  const weeks = snap.docs.map(snapData).sort((a, b) => tsValue(b.createdAt) - tsValue(a.createdAt));
-  if (!wid) return weeks[0] || null;
+  const weeks = snap.docs.map(snapData).sort(byWeek);
+  if (!wid) return weeks[weeks.length - 1] || null;
   const idx = weeks.findIndex(w => w.id === wid);
-  return idx >= 0 ? weeks[idx + 1] || null : null;
+  return idx > 0 ? weeks[idx - 1] : null;
 }
 
 /** batch에 항목들을 추가합니다. src: 'prev' | 'preset' */
@@ -393,6 +427,7 @@ function renderRoom(rid) {
       <div class="list" id="weekList"><p class="empty">불러오는 중…</p></div>
       <div class="actions">
         <button type="button" class="btn primary" data-act="new-week">+ 새 주차</button>
+        <button type="button" class="btn" data-act="bulk-weeks">📅 여러 주 한번에</button>
       </div>
       <div class="footer-links">
         <button type="button" class="link-btn danger" data-act="leave-room">방 나가기</button>
@@ -422,15 +457,19 @@ function renderRoom(rid) {
   }, onErr));
 
   unsubs.push(onSnapshot(weeksCol(rid), snap => {
-    weeks = snap.docs.map(snapData).sort((a, b) => tsValue(b.createdAt) - tsValue(a.createdAt));
+    // 최신(날짜가 늦은) 주차가 맨 위
+    weeks = snap.docs.map(snapData).sort((a, b) => byWeek(b, a));
+    const now = thisWeekKey();
     document.getElementById('weekList').innerHTML = weeks.length
       ? weeks.map(w => `
-          <a class="card" href="#/room/${esc(rid)}/week/${esc(w.id)}">
-            <span class="card-title">${esc(w.label)}</span>
+          <a class="card ${weekKey(w) === now ? 'current' : ''}" href="#/room/${esc(rid)}/week/${esc(w.id)}">
+            <span class="card-title">${esc(w.label)}
+              ${weekKey(w) === now ? '<span class="badge">이번 주</span>' : ''}</span>
             <span class="card-meta">${formatDate(w.createdAt)} · ${esc(w.createdByName || '')}</span>
             <span class="chev">›</span>
           </a>`).join('')
       : `<p class="empty">아직 주차가 없어요.<br>첫 주차를 만들어 보세요.</p>`;
+    $app.querySelector('.card.current')?.scrollIntoView({ block: 'center' });
   }, onErr));
 
   $app.onclick = async e => {
@@ -443,6 +482,34 @@ function renderRoom(rid) {
       } catch {
         toast(`초대코드: ${room.inviteCode}`);
       }
+    }
+
+    if (act === 'bulk-weeks') {
+      const have = new Set(weeks.map(weekKey));
+      const mon = mondayOf(new Date());
+      const options = Array.from({ length: 16 }, (_, i) => {
+        const m = addWeeks(mon, i);
+        return { i, key: ymd(m), label: suggestWeekLabel(m) };
+      });
+      openDialog(`
+        <h2>여러 주 한번에 만들기</h2>
+        <p class="muted">이번 주부터 고른 주까지 빈 목록으로 만들어요. 이미 있는 주는 건너뛰어요.</p>
+        <label class="field"><span>어디까지</span>
+          <select name="until">
+            ${options.map(o => `<option value="${o.i}" ${o.i === 6 ? 'selected' : ''}>
+              ${esc(o.label)}${have.has(o.key) ? ' · 있음' : ''}</option>`).join('')}
+          </select>
+        </label>
+        ${dlgActions('만들기')}`,
+      fd => {
+        const until = Number(fd.get('until'));
+        const todo = options.filter(o => o.i <= until && !have.has(o.key));
+        if (!todo.length) { toast('새로 만들 주차가 없어요.'); return; }
+        const batch = writeBatch(db);
+        todo.forEach(o => batch.set(doc(weeksCol(rid)), weekData(o.label, o.key)));
+        batch.commit().catch(onErr);
+        toast(`${todo.length}개 주차를 만들었어요.`);
+      });
     }
 
     if (act === 'new-week') {
@@ -481,15 +548,20 @@ function renderRoom(rid) {
   };
 }
 
-async function createWeek(rid, label, src, prevWid) {
-  const weekRef = doc(weeksCol(rid));
-  const batch = writeBatch(db);
-  batch.set(weekRef, {
+function weekData(label, startDate) {
+  return {
     label,
+    startDate,
     createdAt: serverTimestamp(),
     createdBy: user.uid,
     createdByName: myName()
-  });
+  };
+}
+
+async function createWeek(rid, label, src, prevWid) {
+  const weekRef = doc(weeksCol(rid));
+  const batch = writeBatch(db);
+  batch.set(weekRef, weekData(label, keyFromLabel(label) || thisWeekKey()));
   await addSourceItems(batch, rid, weekRef.id, src, prevWid, ['personal', 'shared']);
   // 오프라인에서도 바로 이동할 수 있게 commit을 기다리지 않습니다.
   batch.commit().catch(onErr);
@@ -504,6 +576,7 @@ function renderWeek(rid, wid) {
 
   $app.innerHTML = `
     <section class="view week" data-tab="${tab}">
+      <button type="button" class="btn block carry-btn" data-act="carry">↩️ 지난주에 못 챙긴 물품 불러오기</button>
       <div class="tabs" role="tablist">
         ${['personal', 'shared'].map(s => `
           <button type="button" role="tab" data-act="tab" data-tab="${s}">
@@ -631,6 +704,40 @@ function renderWeek(rid, wid) {
           toast(`${count}개 항목을 추가했어요.`);
         } catch (err) {
           onErr(err);
+        }
+        break;
+      }
+
+      case 'carry': {
+        // 바로 이전 주차에서 체크 안 된 항목만 가져옵니다. 이미 같은 이름·카테고리가 있으면 건너뜁니다.
+        btn.disabled = true;
+        try {
+          const prev = await findPrevWeek(rid, wid);
+          if (!prev) return toast('이전 주차가 없어요.');
+          const batch = writeBatch(db);
+          let added = 0, skipped = 0;
+          for (const scope of ['personal', 'shared']) {
+            const have = new Set((state[scope] || []).map(i => `${i.category}|${i.name}`));
+            const left = (await fetchItems(rid, prev.id, scope)).filter(i => !i.checked);
+            for (const i of left) {
+              const key = `${i.category}|${i.name}`;
+              if (have.has(key)) { skipped++; continue; }
+              have.add(key);
+              batch.set(doc(itemsCol(rid, wid)), newItem(i.name, i.category, scope));
+              added++;
+            }
+          }
+          if (!added) {
+            return toast(skipped
+              ? `${prev.label}에서 못 챙긴 물품은 이미 모두 들어와 있어요.`
+              : `${prev.label}에서 못 챙긴 물품이 없어요. 👍`);
+          }
+          batch.commit().catch(onErr);
+          toast(`${prev.label}에서 ${added}개를 불러왔어요.${skipped ? ` (이미 있는 ${skipped}개 제외)` : ''}`);
+        } catch (err) {
+          onErr(err);
+        } finally {
+          btn.disabled = false;
         }
         break;
       }
