@@ -1,13 +1,14 @@
 // 앱 화면(정적 파일)을 캐시해서 오프라인에서도 열리게 합니다.
 // 데이터 오프라인 처리는 Firestore 캐시가 담당합니다.
 // 파일을 수정해서 배포할 때 버전을 올리면 이전 캐시가 정리됩니다.
-const CACHE = 'jg905-v1';
+const CACHE = 'jg905-v2';
 const SHELL = [
   './',
   './index.html',
   './css/style.css',
   './js/app.js',
   './js/firebase-config.js',
+  './js/vendor/sortable.esm.js',
   './manifest.webmanifest',
   './icon.svg'
 ];

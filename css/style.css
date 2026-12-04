@@ -301,13 +301,32 @@ main {
 }
 .item:first-child { border-top: 0; }
 
+/* ☰ 드래그 손잡이: 터치 시 스크롤 대신 드래그가 되도록 touch-action: none */
+.handle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  align-self: stretch;
+  color: #b8c6d3;
+  font-size: 18px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.handle:active { cursor: grabbing; color: var(--navy-2); }
+.drag-ghost { opacity: .35; background: var(--ice); }
+.drag-chosen { background: #fff; box-shadow: var(--shadow); }
+.group ul { min-height: 8px; }
+
 .check {
   flex: 1;
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 52px;
-  padding: 8px 4px 8px 16px;
+  padding: 8px 4px 8px 0;
   cursor: pointer;
 }
 .check input { position: absolute; opacity: 0; pointer-events: none; }

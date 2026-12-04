@@ -8,6 +8,7 @@ import {
   onSnapshot, query, where, writeBatch, serverTimestamp, deleteField
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
+import Sortable from './vendor/sortable.esm.js';
 
 /* ───────────────── 상수 ───────────────── */
 
@@ -207,9 +208,20 @@ function itemsQuery(rid, wid, scope) {
     : query(col, where('scope', '==', 'personal'), where('ownerUid', '==', user.uid));
 }
 
+/**
+ * 물품 순서 값. 작을수록 위입니다. 새 물품은 지금 시각이라 맨 아래로 갑니다.
+ * 한 번에 여러 개를 넣을 때 순서가 유지되도록 아주 작은 값을 더합니다.
+ * order가 없는 예전 물품은 만든 시각을 순서로 씁니다.
+ */
+let orderSeq = 0;
+const nextOrder = () => Date.now() + (++orderSeq % 1000) / 1000;
+const orderOf = i => (typeof i.order === 'number' ? i.order : tsValue(i.createdAt));
+const byOrder = (a, b) => orderOf(a) - orderOf(b);
+
 function newItem(name, category, scope) {
   return {
     name, category, scope,
+    order: nextOrder(),
     ownerUid: user.uid,
     ownerName: myName(),
     checked: false,
@@ -253,7 +265,7 @@ async function addSourceItems(batch, rid, wid, src, prevWid, scopes) {
     if (src === 'preset') {
       PRESET[scope].forEach(([cat, name]) => { add(name, cat, scope); count++; });
     } else if (src === 'prev' && prevWid) {
-      const items = await fetchItems(rid, prevWid, scope);
+      const items = (await fetchItems(rid, prevWid, scope)).sort(byOrder);
       items.forEach(i => { add(i.name, i.category, scope); count++; });
     }
   }
@@ -623,10 +635,13 @@ function renderWeek(rid, wid) {
     $title.textContent = week.label;
   }, onErr));
 
+  // 드래그로 옮긴 물품 저장: 순서 값과(카테고리를 넘어갔으면) 카테고리를 바꿉니다.
+  const moveItem = (id, data) => updateDoc(itemRef(id), data).catch(onErr);
+
   for (const scope of ['personal', 'shared']) {
     unsubs.push(onSnapshot(itemsQuery(rid, wid, scope), snap => {
       state[scope] = snap.docs.map(snapData);
-      renderItems(scope, state[scope]);
+      renderItems(scope, state[scope], moveItem);
     }, onErr));
   }
 
@@ -711,7 +726,7 @@ function renderWeek(rid, wid) {
           let added = 0, skipped = 0;
           for (const scope of ['personal', 'shared']) {
             const have = new Set((state[scope] || []).map(i => `${i.category}|${i.name}`));
-            const left = (await fetchItems(rid, prev.id, scope)).filter(i => !i.checked);
+            const left = (await fetchItems(rid, prev.id, scope)).filter(i => !i.checked).sort(byOrder);
             for (const i of left) {
               const key = `${i.category}|${i.name}`;
               if (have.has(key)) { skipped++; continue; }
@@ -784,7 +799,12 @@ function renderWeek(rid, wid) {
   };
 }
 
-function renderItems(scope, items) {
+// 드래그 중에 메이트의 변경이 들어오면 화면을 다시 그리지 않고 기다렸다가, 놓은 뒤에 그립니다.
+let dragging = false;
+const pendingRender = new Map();
+
+function renderItems(scope, items, onMove) {
+  if (dragging) { pendingRender.set(scope, [items, onMove]); return; }
   const total = items.length;
   const done = items.filter(i => i.checked).length;
   const pct = total ? Math.round((done / total) * 100) : 0;
@@ -817,14 +837,47 @@ function renderItems(scope, items) {
   items.forEach(i => (groups.get(i.category) || groups.get('기타')).push(i));
 
   $list.innerHTML = [...groups].filter(([, list]) => list.length).map(([cat, list]) => {
-    list.sort((a, b) => (a.checked - b.checked) || (tsValue(a.createdAt) - tsValue(b.createdAt)));
+    // 체크 안 한 물품이 위, 그 안에서는 드래그로 정한 순서
+    list.sort((a, b) => (a.checked - b.checked) || byOrder(a, b));
     const catDone = list.filter(i => i.checked).length;
     return `
       <div class="group ${catDone === list.length ? 'all-done' : ''}">
         <h3 class="group-title">${esc(cat)} <span>${catDone}/${list.length}</span></h3>
-        <ul>${list.map(i => itemHtml(i, scope)).join('')}</ul>
+        <ul data-cat="${esc(cat)}">${list.map(i => itemHtml(i, scope)).join('')}</ul>
       </div>`;
   }).join('');
+
+  // ☰ 손잡이로 드래그. 같은 구역(내 물품/공용 물품) 안에서는 다른 카테고리로도 옮길 수 있습니다.
+  $list.querySelectorAll('ul[data-cat]').forEach(ul => {
+    Sortable.create(ul, {
+      group: `items-${scope}`,
+      handle: '.handle',
+      animation: 150,
+      ghostClass: 'drag-ghost',
+      chosenClass: 'drag-chosen',
+      onStart: () => { dragging = true; },
+      onEnd: evt => {
+        dragging = false;
+        const el = evt.item;
+        const moved = evt.from !== evt.to || evt.oldIndex !== evt.newIndex;
+        if (moved) {
+          const num = n => (n ? Number(n.dataset.order) : null);
+          const prev = num(el.previousElementSibling);
+          const next = num(el.nextElementSibling);
+          const order = prev != null && next != null ? (prev + next) / 2
+            : prev != null ? prev + 1
+            : next != null ? next - 1
+            : Date.now();
+          const data = { order };
+          const cat = evt.to.dataset.cat;
+          if (cat !== el.dataset.cat) data.category = cat;
+          onMove(el.dataset.id, data);
+        }
+        // 기다리던 화면 갱신 처리 (저장 결과도 곧 스냅샷으로 다시 들어옵니다)
+        for (const [s, args] of pendingRender) { pendingRender.delete(s); renderItems(s, ...args); }
+      }
+    });
+  });
 }
 
 function itemHtml(i, scope) {
@@ -839,7 +892,9 @@ function itemHtml(i, scope) {
     }
   }
   return `
-    <li class="item ${i.checked ? 'done' : ''}" data-id="${esc(i.id)}">
+    <li class="item ${i.checked ? 'done' : ''}" data-id="${esc(i.id)}"
+        data-order="${orderOf(i)}" data-cat="${esc(i.category)}">
+      <span class="handle" aria-label="끌어서 순서 바꾸기" title="끌어서 순서 바꾸기">☰</span>
       <label class="check">
         <input type="checkbox" data-act="toggle" ${i.checked ? 'checked' : ''}>
         <span class="box" aria-hidden="true"></span>
