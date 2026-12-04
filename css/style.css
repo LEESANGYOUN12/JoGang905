@@ -180,6 +180,9 @@ main {
 }
 .card:active { background: var(--ice); }
 .card-title { flex: 1; font-size: 17px; font-weight: 700; }
+@media (max-width: 899px) {
+  .card-title { font-size: 16px; }
+}
 .card-meta { font-size: 13px; color: var(--muted); }
 .card.current { border: 2px solid var(--blue); }
 .badge {
