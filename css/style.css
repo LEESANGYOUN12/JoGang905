@@ -410,6 +410,9 @@ main {
   background: #fff;
 }
 .add-form select { flex: none; width: 92px; padding: 0 6px; font-size: 14px; }
+@media (max-width: 899px) {
+  .add-form select { width: 82px; }
+}
 .add-form input { flex: 1; min-width: 0; padding: 0 12px; font-size: 16px; } /* 16px: iOS 확대 방지 */
 .add-form input:focus,
 .add-form select:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
