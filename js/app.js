@@ -536,8 +536,8 @@ function renderWeek(rid, wid) {
       </div>
 
       <div class="footer-links">
-        <button type="button" class="link-btn" data-act="rename-week">주차 이름 변경</button>
-        <button type="button" class="link-btn danger" data-act="delete-week">주차 삭제</button>
+        <button type="button" class="btn" data-act="rename-week">✏️ 주차 이름 변경</button>
+        <button type="button" class="btn danger-line" data-act="delete-week">🗑️ 주차 삭제</button>
       </div>
     </section>`;
 
