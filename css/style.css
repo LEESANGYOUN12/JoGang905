@@ -233,7 +233,7 @@ main {
 /* ───────── 주차 상세 ───────── */
 .tabs {
   position: sticky;
-  top: 56px;
+  top: 68px;
   z-index: 5;
   display: flex;
   padding: 4px;
