@@ -180,7 +180,7 @@ main {
 .card.current { border: 2px solid var(--blue); }
 .badge {
   display: inline-block;
-  margin-left: 6px;
+  margin-left: 0;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--blue);
