@@ -187,7 +187,7 @@ main {
 .card-meta { font-size: 13px; color: var(--muted); }
 .card.current {
   border: 2px solid var(--blue);
-  box-shadow: 0 2px 4px rgba(22, 50, 79, .12), 0 8px 24px rgba(47, 128, 209, .28);
+  box-shadow: 0 1px 3px rgba(22, 50, 79, .14), 0 3px 10px rgba(47, 128, 209, .3);
 }
 .badge {
   display: inline-block;
