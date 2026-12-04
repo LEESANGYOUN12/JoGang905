@@ -1,0 +1,76 @@
+rules_version = '2';
+
+// Firebase 콘솔 > Firestore Database > 규칙 탭에 그대로 붙여 넣고 [게시]하세요.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(rid) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/rooms/$(rid)/members/$(request.auth.uid));
+    }
+
+    // 같은 batch 안에서 만들어지는 방도 확인할 수 있도록 getAfter 사용
+    function roomAfter(rid) {
+      return getAfter(/databases/$(database)/documents/rooms/$(rid));
+    }
+
+    // 사용자별 데이터 (내가 속한 방 목록)
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // 초대코드 → 방 ID. 코드를 정확히 알 때만 조회 가능(list 불가)
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && roomAfter(request.resource.data.roomId).data.ownerUid == request.auth.uid
+        && roomAfter(request.resource.data.roomId).data.inviteCode == code;
+    }
+
+    match /rooms/{rid} {
+      allow read: if isMember(rid);
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      // 방장만 이름 변경 가능
+      allow update: if isMember(rid)
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
+      allow delete: if false;
+
+      // 멤버: 본인만, 올바른 초대코드를 가진 경우에만 등록
+      match /members/{uid} {
+        allow read: if isMember(rid);
+        allow create, update: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.code == roomAfter(rid).data.inviteCode;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
+      match /weeks/{wid} {
+        allow read, delete: if isMember(rid);
+        allow create: if isMember(rid) && request.resource.data.createdBy == request.auth.uid;
+        allow update: if isMember(rid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['label']);
+
+        // 항목: 공용(shared)은 멤버 모두, 개인(personal)은 본인만
+        match /items/{iid} {
+          function canSee(d) {
+            return d.scope == 'shared' || d.ownerUid == request.auth.uid;
+          }
+
+          allow read, delete: if isMember(rid) && canSee(resource.data);
+          allow create: if isMember(rid)
+            && request.resource.data.ownerUid == request.auth.uid
+            && request.resource.data.scope in ['personal', 'shared'];
+          allow update: if isMember(rid)
+            && canSee(resource.data)
+            && request.resource.data.scope == resource.data.scope
+            && request.resource.data.ownerUid == resource.data.ownerUid;
+        }
+      }
+    }
+  }
+}
