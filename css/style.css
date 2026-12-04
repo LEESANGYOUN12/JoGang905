@@ -317,10 +317,10 @@ main {
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
+  width: 22px;
   align-self: stretch;
   color: #b8c6d3;
-  font-size: 18px;
+  font-size: 20px;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -388,13 +388,14 @@ main {
 
 .del {
   flex: none;
-  width: 36px;
+  width: 22px;
+  padding: 0;
   height: 36px;
   border: 0;
   border-radius: 50%;
   background: none;
   color: #a7b4c1;
-  font-size: 22px;
+  font-size: 20px;
 }
 .del:active { background: var(--ice); color: var(--red); }
 
