@@ -470,7 +470,7 @@ function renderRoom(rid) {
           <a class="card ${weekKey(w) === now ? 'current' : ''}" href="#/room/${esc(rid)}/week/${esc(w.id)}">
             <span class="card-title">${esc(w.label)}
               ${weekKey(w) === now ? '<span class="badge">이번 주</span>' : ''}</span>
-            <span class="card-meta">${formatDate(w.createdAt)} · ${esc(w.createdByName || '')}</span>
+            <span class="card-meta">${formatDate(w.createdAt)}·${esc(w.createdByName || '')}</span>
             <span class="chev">›</span>
           </a>`).join('')
       : `<p class="empty">아직 주차가 없어요.<br>첫 주차를 만들어 보세요.</p>`;
