@@ -83,6 +83,10 @@ code { background: var(--ice); padding: 1px 6px; border-radius: 6px; }
   place-items: center;
   padding: 0 8px 2px 0;
 }
+/* 모바일(900px 미만): 위로 올리지 않고 세로 가운데(top 0). 왼쪽 4px 이동은 유지. */
+@media (max-width: 899px) {
+  #backBtn { padding-bottom: 0; }
+}
 
 .avatar-btn img {
   width: 32px;
