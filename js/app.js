@@ -31,6 +31,13 @@ const PRESET = {
 
 const SCOPE_LABEL = { personal: '내 물품', shared: '공용 물품' };
 
+// 기본 세트 항목인지: 같은 구역의 PRESET에 이름·카테고리가 모두 같은 항목이 있으면 기본 세트로 봅니다.
+const PRESET_KEYS = {
+  personal: new Set(PRESET.personal.map(([c, n]) => `${c}|${n}`)),
+  shared: new Set(PRESET.shared.map(([c, n]) => `${c}|${n}`))
+};
+const isPresetItem = i => PRESET_KEYS[i.scope]?.has(`${i.category}|${i.name}`) ?? false;
+
 /* ───────────────── DOM ───────────────── */
 
 const $app = document.getElementById('app');
@@ -513,6 +520,10 @@ function renderWeek(rid, wid) {
               <span id="prog-${s}"></span>
             </div>
             <div class="groups" id="list-${s}"><p class="empty">불러오는 중…</p></div>
+            <div class="col-actions">
+              <button type="button" class="link-btn danger" data-act="clear-preset" data-scope="${s}"
+                      id="clear-preset-${s}" hidden>기본 세트 한번에 삭제</button>
+            </div>
             <form class="add-form" data-scope="${s}">
               <select name="category" aria-label="카테고리">
                 ${CATEGORIES.map(c => `<option>${c}</option>`).join('')}
@@ -624,6 +635,24 @@ function renderWeek(rid, wid) {
         break;
       }
 
+      case 'clear-preset': {
+        const scope = btn.dataset.scope;
+        const targets = (state[scope] || []).filter(isPresetItem);
+        if (!targets.length) return toast('삭제할 기본 세트 항목이 없어요.');
+        openDialog(`
+          <h2>기본 세트 삭제</h2>
+          <p>${SCOPE_LABEL[scope]}에서 기본 세트 항목 ${targets.length}개를 삭제할까요?<br>
+             <span class="muted">직접 추가한 항목은 남아요. 이름이 기본 세트와 똑같은 항목은 같이 지워져요.</span></p>
+          ${dlgActions('삭제', true)}`,
+        () => {
+          const batch = writeBatch(db);
+          targets.forEach(i => batch.delete(itemRef(i.id)));
+          batch.commit().catch(onErr);
+          toast(`${targets.length}개 항목을 삭제했어요.`);
+        });
+        break;
+      }
+
       case 'rename-week':
         openDialog(`
           <h2>주차 이름 변경</h2>
@@ -667,6 +696,10 @@ function renderItems(scope, items) {
   bar.classList.toggle('complete', total > 0 && done === total);
 
   const $list = document.getElementById(`list-${scope}`);
+  const presetCount = items.filter(isPresetItem).length;
+  const $clear = document.getElementById(`clear-preset-${scope}`);
+  $clear.hidden = !presetCount;
+  $clear.textContent = `기본 세트 한번에 삭제 (${presetCount})`;
 
   if (!total) {
     $list.innerHTML = scope === 'personal'
