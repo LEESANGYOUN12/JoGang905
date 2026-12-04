@@ -894,7 +894,6 @@ function itemHtml(i, scope) {
   return `
     <li class="item ${i.checked ? 'done' : ''}" data-id="${esc(i.id)}"
         data-order="${orderOf(i)}" data-cat="${esc(i.category)}">
-      <span class="handle" aria-label="끌어서 순서 바꾸기" title="끌어서 순서 바꾸기">☰</span>
       <label class="check">
         <input type="checkbox" data-act="toggle" ${i.checked ? 'checked' : ''}>
         <span class="box" aria-hidden="true"></span>
@@ -902,5 +901,6 @@ function itemHtml(i, scope) {
       </label>
       ${extra}
       <button type="button" class="del" data-act="delete" aria-label="${esc(i.name)} 삭제">×</button>
+      <span class="handle" aria-label="끌어서 순서 바꾸기" title="끌어서 순서 바꾸기">☰</span>
     </li>`;
 }
