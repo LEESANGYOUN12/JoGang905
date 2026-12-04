@@ -1,7 +1,7 @@
 // 앱 화면(정적 파일)을 캐시해서 오프라인에서도 열리게 합니다.
 // 데이터 오프라인 처리는 Firestore 캐시가 담당합니다.
 // 파일을 수정해서 배포할 때 버전을 올리면 이전 캐시가 정리됩니다.
-const CACHE = 'jg905-v2';
+const CACHE = 'jg905-v3';
 const SHELL = [
   './',
   './index.html',
@@ -14,7 +14,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -43,9 +43,10 @@ self.addEventListener('fetch', e => {
   }
 
   // 내 사이트 파일 → 네트워크 우선, 실패하면 캐시
+  // cache: 'no-cache' → 브라우저 HTTP 캐시에 남은 예전 파일을 쓰지 않고 서버에 항상 새 버전을 확인합니다.
   if (url.origin === self.location.origin) {
     e.respondWith(
-      fetch(req).then(res => {
+      fetch(req, { cache: 'no-cache' }).then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(req, copy));
         return res;
