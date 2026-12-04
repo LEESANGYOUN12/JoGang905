@@ -77,11 +77,11 @@ code { background: var(--ice); padding: 1px 6px; border-radius: 6px; }
 }
 .icon-btn:active { background: rgba(255, 255, 255, .12); }
 
-/* 뒤로 버튼: ‹ 를 가운데에서 왼쪽 4px, 위 2px 옮깁니다.
-   (오른쪽 여백 8px → 왼쪽 4px, 아래 여백 4px → 위 2px) 버튼 크기는 그대로. */
+/* 뒤로 버튼: ‹ 를 가운데에서 왼쪽 4px, 위 1px 옮깁니다.
+   (오른쪽 여백 8px → 왼쪽 4px, 아래 여백 2px → 위 1px) 버튼 크기는 그대로. */
 #backBtn {
   place-items: center;
-  padding: 0 8px 4px 0;
+  padding: 0 8px 2px 0;
 }
 
 .avatar-btn img {
