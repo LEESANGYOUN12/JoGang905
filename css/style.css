@@ -141,7 +141,7 @@ main {
 .btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
 .btn.danger-line { border-color: var(--red); color: var(--red); }
 
-.actions { display: flex; gap: 8px; }
+.actions { display: flex; gap: 8px; margin-top: 12px; }
 .actions .btn { flex: 1; }
 
 .link-btn {
